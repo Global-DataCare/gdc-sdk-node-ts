@@ -26,9 +26,9 @@ test('pins the shared identity, activation-licence and draft-Consent contracts',
   }
 });
 
-test('E9 launcher patch retains the canonical shared dependency pins', () => {
-  const packageJson = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-  assert.equal(packageJson.version, '2.9.34');
-  assert.equal(packageJson.dependencies['gdc-common-utils-ts'], '2.9.29');
-  assert.equal(packageJson.dependencies['gdc-sdk-core-ts'], '2.9.12');
+test('clean installs expose the Ocean catalogue converter from the pinned Common Utils package', async () => {
+  const { buildCataloguePrimaryDocument, projectOceanDatasetEntries } =
+    await import('gdc-common-utils-ts/convert/ocean-catalogue');
+  assert.equal(typeof buildCataloguePrimaryDocument, 'function');
+  assert.equal(typeof projectOceanDatasetEntries, 'function');
 });

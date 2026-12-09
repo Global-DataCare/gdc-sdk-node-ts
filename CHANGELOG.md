@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Add controller SDK methods to publish, update and withdraw products, services
+  and external datasets. The SDK projects Ocean DDO metadata, selects the tenant
+  route and verifies the gateway receipt.
+
 - Replace controller wallet and onboarding documentation wrappers with direct
   SDK calls, explicit input provenance and an authorized operation result.
 - Show clinical Bundle editing directly, separating the returned edited
