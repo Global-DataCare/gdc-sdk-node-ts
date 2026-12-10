@@ -1,0 +1,43 @@
+{
+  "v4": {
+    "version": "4.1.0",
+    "id": "did:op:1111111111111111111111111111111111111111111111111111111111111111",
+    "metadata": {
+      "type": "dataset",
+      "name": "Weather observations",
+      "description": "Daily observations",
+      "license": "https://example.invalid/terms"
+    },
+    "services": [
+      {
+        "id": "download",
+        "type": "access",
+        "serviceEndpoint": "https://provider.example.invalid/access",
+        "files": "private-source"
+      },
+      {
+        "id": "compute",
+        "type": "compute",
+        "serviceEndpoint": "https://provider.example.invalid/compute",
+        "datatokenAddress": "not-for-catalogue"
+      }
+    ],
+    "indexedMetadata": {
+      "private": true
+    }
+  },
+  "product": {
+    "type": "Product",
+    "id": "reference-device",
+    "attributes": {
+      "name": "Reference device"
+    }
+  },
+  "service": {
+    "type": "Service",
+    "id": "reference-support",
+    "attributes": {
+      "name": "Reference support"
+    }
+  }
+}

@@ -1,5 +1,13 @@
 // Copyright 2026 Antifraud Services Inc. under the Apache License, Version 2.0.
 
+import {
+  buildCataloguePrimaryDocument,
+  projectOceanDatasetEntries,
+  type CatalogueEntry,
+} from 'gdc-common-utils-ts/convert/ocean-catalogue';
+import { GatewayRouteFormats } from 'gdc-common-utils-ts/constants/gateway-response';
+import { buildGwCatalogArtifactPath } from 'gdc-common-utils-ts/utils/dataspace-protocol';
+import { buildV1Path } from '../runtime-paths.js';
 import { ActorCapabilities, ActorKinds } from 'gdc-common-utils-ts/constants/actor-session';
 import {
   requireClientMethod,
@@ -35,6 +43,29 @@ import type {
 } from '../organization-employee-lifecycle.js';
 import type { OrganizationEmployeeLifecycleRecord } from 'gdc-common-utils-ts/models/organization-employee-lifecycle';
 
+export const CatalogueKind = Object.freeze({ Dataset: 'dataset', Product: 'product', Service: 'service' } as const);
+export type CatalogueKind = (typeof CatalogueKind)[keyof typeof CatalogueKind];
+
+const catalogueResourceTypes = {
+  [CatalogueKind.Dataset]: 'Dataset',
+  [CatalogueKind.Product]: 'Product',
+  [CatalogueKind.Service]: 'Service',
+} as const;
+type CatalogueReference = Readonly<{ type: (typeof catalogueResourceTypes)[CatalogueKind]; id: string }>;
+
+export type CataloguePublishInput = Readonly<{ operationId: string }> & (
+  | Readonly<{
+      kind: typeof CatalogueKind.Dataset;
+      sources: readonly Parameters<typeof projectOceanDatasetEntries>[0][];
+      entries?: never;
+    }>
+  | Readonly<{ kind: typeof CatalogueKind.Dataset; entries: readonly CatalogueEntry[]; sources?: never }>
+  | Readonly<{ kind: Exclude<CatalogueKind, typeof CatalogueKind.Dataset>; entries: readonly CatalogueEntry[] }>
+);
+
+export type CatalogueWithdrawInput = Readonly<{ operationId: string; kind: CatalogueKind; id: string }>;
+export type CataloguePublicationResult = Readonly<{ ids: readonly string[]; catalogPath: string }>;
+
 /**
  * Organization-controller oriented facade over a `NodeRuntimeClient`.
  *
@@ -48,6 +79,7 @@ export class OrganizationControllerSdk {
   constructor(
     private readonly client: NodeRuntimeClient,
     private readonly capabilities?: readonly NodeCapability[],
+    private readonly catalogueRouteContext?: RouteContext,
   ) {}
 
   /**
@@ -413,6 +445,67 @@ export class OrganizationControllerSdk {
   public requestSmartToken(input: SmartTokenRequestInput): Promise<SmartTokenExchangeResult> {
     assertFacadeCapability(this.capabilities, ActorCapabilities.OrganizationRequestSmartToken, ActorKinds.OrganizationController, 'requestSmartToken');
     return requireClientMethod(this.client, 'requestSmartToken')(input);
+  }
+
+  /** Publishes or updates public entries in the opened controller's tenant catalogue. */
+  public async publishCatalogue(
+    input: CataloguePublishInput,
+    pollOptions?: PollOptions,
+  ): Promise<CataloguePublicationResult> {
+    const resourceType = catalogueResourceTypes[input.kind];
+    const entries = input.kind === CatalogueKind.Dataset && input.sources !== undefined
+      ? input.sources.flatMap(projectOceanDatasetEntries)
+      : input.entries ?? [];
+    if (input.kind !== CatalogueKind.Dataset && entries.some(entry => entry.type !== resourceType)) {
+      throw new TypeError(`Every entry must have type ${resourceType}.`);
+    }
+    if (input.kind === CatalogueKind.Dataset && entries.length > 100) {
+      throw new RangeError('Publish at most 100 dataset and data service entries per request.');
+    }
+    const document = buildCataloguePrimaryDocument(entries);
+    const ids = entries.filter(entry => entry.type === resourceType).map(entry => entry.id);
+    if (ids.length === 0) throw new TypeError(`At least one ${resourceType} entry is required.`);
+    return this.changeCatalogue(input, '_upsert', document, ids, pollOptions);
+  }
+
+  /** Withdraws one entry from discovery using its original identifier. */
+  public async withdrawCatalogue(
+    input: CatalogueWithdrawInput,
+    pollOptions?: PollOptions,
+  ): Promise<CataloguePublicationResult> {
+    if (!input.id || input.id !== input.id.trim()) {
+      throw new TypeError('A catalogue entry ID without surrounding whitespace is required.');
+    }
+    const reference: CatalogueReference = { type: catalogueResourceTypes[input.kind], id: input.id };
+    return this.changeCatalogue(input, '_unpublish', { data: [reference] }, [input.id], pollOptions);
+  }
+
+  private async changeCatalogue(
+    input: Readonly<{ kind: CatalogueKind; operationId: string }>,
+    action: '_upsert' | '_unpublish',
+    body: object,
+    ids: readonly string[],
+    pollOptions?: PollOptions,
+  ): Promise<CataloguePublicationResult> {
+    const ctx = this.catalogueRouteContext;
+    if (!ctx) {
+      throw new Error('Open the registered organization controller profile before changing its catalogue.');
+    }
+    const thid = input.operationId.trim();
+    if (!thid) throw new TypeError('A catalogue operation ID is required.');
+    const format = input.kind === CatalogueKind.Dataset ? 'org.w3.dcat' : GatewayRouteFormats.SchemaOrg;
+    const path = buildV1Path(ctx, 'organization', format, 'Catalog', action);
+    const { poll } = await this.submitAndPoll(path, `${path}-response`, {
+      thid,
+      type: 'application/didcomm-plain+json',
+      body,
+    }, pollOptions);
+    const receipt = poll.body as { type?: string; thid?: string; body?: { total?: number } } | null | undefined;
+    if (poll.status !== 200 || receipt?.type !== `${format}.catalog-publication`
+      || receipt.thid !== thid || receipt.body?.total !== ids.length) {
+      throw new Error(`The gateway did not confirm catalogue operation ${thid} (HTTP ${poll.status}).`);
+    }
+    return { ids, catalogPath: buildGwCatalogArtifactPath({ ...ctx, version: 'v1' }) };
   }
 
   /**

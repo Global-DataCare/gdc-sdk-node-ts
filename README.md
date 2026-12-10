@@ -62,6 +62,8 @@ Architectural rule:
 - this package should not widen an actor facade just because the runtime client
   happens to expose the underlying method
 
+[Publish products, services and datasets from a BFF](docs/101-TENANT-CATALOGUE.md)
+
 ## Start Here
 
 If you are integrating this package for the first time, open these in order:

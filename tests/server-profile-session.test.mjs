@@ -3,9 +3,12 @@
 // Server wallets remain open behind opaque sessions; authorized PIN replacement preserves keys, while fresh OTP recovery rotates keys, revokes prior sessions, and never needs the old PIN.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 import {
   ActorKinds,
+  CatalogueKind,
   ClinicalSourceAuthorSelections,
   DigitalTwinSdk,
   FhirIpsCreatorKinds,
@@ -1236,7 +1239,7 @@ test('high-level manager opens the organization-controller facade without transp
     },
     fetchImpl: async (url, init) => {
       calls.push({ url: String(url), init });
-      if (calls.length === 1) return Response.json({}, { status: 202 });
+      if (!new URL(String(url)).pathname.endsWith('-response')) return Response.json({}, { status: 202 });
       return new Response(`response=${encodeURIComponent(terminalResponseJwe)}`, {
         status: 200,
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -1322,6 +1325,26 @@ test('high-level manager opens the organization-controller facade without transp
   assert.equal(message.iss, profile.actorDid);
   assert.equal(message.aud, profile.providerDid);
   assert.equal(message.client_id, profile.clientId);
+
+  // Exercise the same registered wallet, bearer, and encrypted transport for a catalogue write.
+  const { v4 } = JSON.parse(readFileSync(new URL('./fixtures/ocean-catalogue.json', import.meta.url), 'utf8'));
+  const operationId = randomUUID();
+  terminalResponseJwe = await gatewayWallet.packForRecipientWithContext({
+    type: 'org.w3.dcat.catalog-publication', thid: operationId, body: { total: 1 },
+  }, portalEncryption.publicJwk, { context: gatewayContext });
+  const publication = await opened.sdk.publishCatalogue({ kind: CatalogueKind.Dataset, operationId, sources: [{ ddo: v4 }] });
+  assert.deepEqual(publication.ids, [v4.id]);
+  assert.match(calls[2].url, /\/tenant-1\/cds-ES\/v1\/health-care\/organization\/org.w3.dcat\/Catalog\/_upsert$/u);
+  assert.equal(new Headers(calls[2].init.headers).get('Authorization'), 'Bearer fresh-signed-id-token');
+  const publicationJwe = new URLSearchParams(String(calls[2].init.body)).get('request');
+  const publicationJws = Buffer.from(await gatewayWallet.decryptCompactJwe(
+    publicationJwe, gatewayContext, { key: { ownerScope: 'runtime', purpose: 'comm-encryption' } },
+  )).toString();
+  const publicationMessage = JSON.parse(Buffer.from(publicationJws.split('.')[1], 'base64url').toString());
+  assert.equal(publicationMessage.iss, profile.actorDid);
+  assert.equal(publicationMessage.aud, profile.providerDid);
+  assert.equal(publicationMessage.client_id, profile.clientId);
+  assert.equal(publicationMessage.body.data[0].id, v4.id);
 });
 
 test('high-level manager opens a professional and owns SMART proof plumbing', async () => {

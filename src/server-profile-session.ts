@@ -1626,7 +1626,7 @@ export class ServerProfileSessionManager {
       transportProfile: TransportProfiles.DidcommEncryptedForm,
       secureTransportAdapter,
     });
-    return { profile, sdk: new OrganizationControllerSdk(client) };
+    return { profile, sdk: new OrganizationControllerSdk(client, undefined, profile.routeContext) };
   }
 
   /**
