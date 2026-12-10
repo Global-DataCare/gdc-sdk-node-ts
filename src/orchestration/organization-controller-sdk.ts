@@ -48,7 +48,12 @@ type CatalogueKind = keyof typeof catalogueResourceTypes;
 type CatalogueReference = Readonly<{ type: 'Dataset' | 'Product' | 'Service'; id: string }>;
 
 export type CataloguePublishInput = Readonly<{ operationId: string }> & (
-  | Readonly<{ kind: 'dataset'; sources: readonly Parameters<typeof projectOceanDatasetEntries>[0][] }>
+  | Readonly<{
+      kind: 'dataset';
+      sources: readonly Parameters<typeof projectOceanDatasetEntries>[0][];
+      entries?: never;
+    }>
+  | Readonly<{ kind: 'dataset'; entries: readonly CatalogueEntry[]; sources?: never }>
   | Readonly<{ kind: 'product' | 'service'; entries: readonly CatalogueEntry[] }>
 );
 
@@ -442,7 +447,9 @@ export class OrganizationControllerSdk {
     pollOptions?: PollOptions,
   ): Promise<CataloguePublicationResult> {
     const resourceType = catalogueResourceTypes[input.kind];
-    const entries = input.kind === 'dataset' ? input.sources.flatMap(projectOceanDatasetEntries) : input.entries;
+    const entries = input.kind === 'dataset' && input.sources !== undefined
+      ? input.sources.flatMap(projectOceanDatasetEntries)
+      : input.entries ?? [];
     if (input.kind !== 'dataset' && entries.some(entry => entry.type !== resourceType)) {
       throw new TypeError(`Every entry must have type ${resourceType}.`);
     }
@@ -451,6 +458,7 @@ export class OrganizationControllerSdk {
     }
     const document = buildCataloguePrimaryDocument(entries);
     const ids = entries.filter(entry => entry.type === resourceType).map(entry => entry.id);
+    if (ids.length === 0) throw new TypeError(`At least one ${resourceType} entry is required.`);
     return this.changeCatalogue(input, '_upsert', document, ids, pollOptions);
   }
 

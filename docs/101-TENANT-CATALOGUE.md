@@ -30,9 +30,25 @@ const { ids, catalogPath } = await sdk.publishCatalogue({
 
 The SDK projects the public metadata and access service links, signs and
 encrypts the message, waits for the gateway receipt, and returns the published
-IDs. Submit the same dataset ID with its current metadata and service links to
-update it. Each request can hold up to 100 dataset and service entries combined.
+IDs. To update a dataset, use the same ID and send its complete current
+metadata and service list. Use a new operation ID. The update replaces that
+dataset's published service list. Add the new services to the list and omit
+the services you wish to withdraw. Each request can hold up to 100 dataset and service entries combined.
 Datasets omitted from a request stay published.
+
+If your BFF has already converted the DDO, pass the `Dataset` and all its
+current `DataService` entries in the same request:
+
+```ts
+await sdk.publishCatalogue({
+  kind: 'dataset',
+  entries: [dataset, ...currentDataServices],
+  operationId: updateOperationId,
+})
+```
+
+The links in `DataService.relationships.servesDataset` must point to a
+`Dataset` included in the request. Pass either `sources` or `entries`.
 
 ## Publish products and services
 
@@ -56,7 +72,8 @@ await sdk.publishCatalogue({
 
 Supply each reviewed entry in the form
 `{ type: 'Product' | 'Service', id, attributes }`. Use Schema.org `offers`
-inside `attributes` for commercial terms.
+inside `attributes` for commercial terms. Publish the revised record with its
+original ID and a new operation ID to update a product or service.
 
 ## Verify and withdraw
 
@@ -73,7 +90,26 @@ await sdk.withdrawCatalogue({
 })
 ```
 
-Use `kind: 'product'` or `kind: 'service'` with the original listing ID for
-those records. Withdrawal removes the entry from discovery and preserves its
-stored publication history. Verify that the entry no longer appears in the
-tenant catalogue.
+A dataset withdrawal removes the dataset and all its associated
+`DataService` entries from discovery in the same operation. To withdraw a
+single access service while keeping the dataset public, update the dataset
+with the remaining service list.
+
+Products and services are withdrawn by the original listing ID:
+
+```ts
+await sdk.withdrawCatalogue({
+  kind: 'product',
+  id: productId,
+  operationId: productWithdrawalOperationId,
+})
+
+await sdk.withdrawCatalogue({
+  kind: 'service',
+  id: serviceId,
+  operationId: serviceWithdrawalOperationId,
+})
+```
+
+Withdrawal preserves the stored publication history. Verify that the
+withdrawn entries no longer appear in the tenant catalogue.

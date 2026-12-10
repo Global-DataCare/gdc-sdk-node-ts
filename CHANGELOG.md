@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.9.34 (unreleased)
 
-- Add controller SDK methods to publish, update and withdraw products, services
-  and external datasets. The SDK projects Ocean DDO metadata, selects the tenant
-  route and verifies the gateway receipt.
+- Add a unified controller catalogue lifecycle for products, services and
+  external datasets. Publish or update from Ocean DDOs or prepared catalogue
+  entries, manage the complete list of access services for each dataset, and
+  withdraw datasets together with their access services. The SDK selects the
+  tenant route and verifies the gateway receipt.
 
 - Replace controller wallet and onboarding documentation wrappers with direct
   SDK calls, explicit input provenance and an authorized operation result.

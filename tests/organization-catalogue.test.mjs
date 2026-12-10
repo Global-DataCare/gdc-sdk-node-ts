@@ -40,14 +40,41 @@ test('publishes public Ocean metadata and withdraws it by dataset ID in the same
   assert.equal(calls[1].path, expectedPath.replace('_upsert', '_unpublish'));
 });
 
+test('updates a dataset with the current DataService entries and keeps its identifier', async () => {
+  const { sdk, calls } = setup();
+  await sdk.publishCatalogue({ kind: 'dataset', operationId: randomUUID(), sources: [{ ddo: v4 }] });
+  const [dataset, accessService, computeService] = calls[0].payload.body.data;
+
+  const entries = [dataset, accessService];
+  const update = await sdk.publishCatalogue({ kind: 'dataset', operationId: randomUUID(), entries });
+  assert.deepEqual(update.ids, [dataset.id]);
+  assert.equal(calls[1].path, calls[0].path);
+  assert.deepEqual(calls[1].payload.body.data, entries);
+  assert.ok(!calls[1].payload.body.data.some(entry => entry.id === computeService.id));
+
+  await assert.rejects(
+    sdk.publishCatalogue({ kind: 'dataset', operationId: randomUUID(), entries: [accessService] }),
+    /Dataset entry/u,
+  );
+  assert.equal(calls.length, 2);
+});
+
 test('uses one public method for products and services and preserves their types when withdrawing', async () => {
   const { sdk, calls } = setup();
   for (const [kind, entry] of [['product', product], ['service', service]]) {
     assert.deepEqual((await sdk.publishCatalogue({ kind, operationId: randomUUID(), entries: [entry] })).ids, [entry.id]);
+    const updated = { ...entry, attributes: { ...entry.attributes, description: v4.metadata.description } };
+    assert.deepEqual(
+      (await sdk.publishCatalogue({ kind, operationId: randomUUID(), entries: [updated] })).ids,
+      [entry.id],
+    );
+    assert.deepEqual(calls.at(-1).payload.body.data, [updated]);
     await sdk.withdrawCatalogue({ kind, operationId: randomUUID(), id: entry.id });
   }
   assert.ok(calls.every(({ path }) => path.includes('/org.schema/Catalog/')));
-  assert.deepEqual(calls.map(({ payload }) => payload.body.data), [[product], [{ type: product.type, id: product.id }], [service], [{ type: service.type, id: service.id }]]);
+  assert.deepEqual(calls.filter(({ path }) => path.endsWith('/_unpublish')).map(({ payload }) => payload.body.data),
+    [[{ type: product.type, id: product.id }], [{ type: service.type, id: service.id }]]);
+  assert.equal(calls.filter(({ path }) => path.endsWith('/_upsert')).length, 4);
 });
 
 test('rejects a mismatched receipt and does not send mixed commercial records', async () => {
