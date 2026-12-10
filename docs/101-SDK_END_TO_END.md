@@ -776,6 +776,22 @@ Notes:
   activation claims with `ClaimsOrganizationSchemaorg.numberOfEmployees`
   when your onboarding flow purchases or reserves licenses
 
+#### Request and token identities
+
+| Artifact | Issuer or sender | Subject |
+| --- | --- | --- |
+| Encrypted DIDComm request | The SDK sets `iss` to the registered `profile.actorDid`. It takes the tenant audience and DCR client ID from the opened profile. | Operation-specific |
+| OIDC ID token sent as HTTP Bearer by `openOrganizationController` | The configured login identity provider | The authenticated account |
+| Controller proof Bearer on routes that accept it | The registered controller DID in `iss`. The Gateway resolves the key by tenant, actor DID and JWT header `kid`. | As required by the proof contract |
+| Client assertion sent when requesting SMART access | The DCR `clientId` in both `iss` and `sub` | The registered client |
+| SMART access token returned by the Gateway | The issuing tenant DID | The authorized actor DID in `sub` |
+
+A BFF using external KMS signing for a controller proof uses the same
+registered controller DID and key identifier. Reuse `profile.actorDid` only
+when that profile represents the exact actor bound to the KMS key. The
+managed-wallet session's OIDC Bearer and its DIDComm sender each keep their
+own identity contract.
+
 ### 6.4 Create an employee or professional under the organization
 
 First reopen the already-enrolled modern controller profile. This is the

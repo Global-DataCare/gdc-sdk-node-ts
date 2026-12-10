@@ -8,7 +8,8 @@ metadata so data-space participants can discover the organization's assets.
 ## Publish or update a dataset from Pontus-X
 
 Reuse your BFF's `ServerProfileSessionManager` and the controller profile it
-already opens. See [organization controller setup](101-SDK_END_TO_END.md).
+already opens. See [organization controller setup](101-SDK_END_TO_END.md)
+and [request and token identities](101-SDK_END_TO_END.md#request-and-token-identities).
 
 ```ts
 import { CatalogueKind } from 'gdc-sdk-node-ts'

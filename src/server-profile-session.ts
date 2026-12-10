@@ -1933,7 +1933,9 @@ function bindTransportActor(
   return { ...message, iss: actorDid, client_id: clientId };
 }
 
-/** Binds the encrypted request to the immutable controller registration. */
+/** Sets the DIDComm sender to the registered actor DID.
+ * The HTTP Bearer is supplied independently by the profile-opening method.
+ */
 function bindOrganizationControllerTransport(
   message: Record<string, unknown>,
   profile: ServerProfileRecord,
@@ -2011,6 +2013,7 @@ async function buildManagedProfessionalVp(
   return wallet.signProfessionalIdentityVp(context, input);
 }
 
+/** Signs the SMART request's client assertion with the registered DCR client ID as issuer. */
 async function buildWalletClientAssertion(
   wallet: NodeManagedWallet,
   profile: ServerProfileRecord,
