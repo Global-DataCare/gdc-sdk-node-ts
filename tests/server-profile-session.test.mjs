@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 
 import {
   ActorKinds,
+  CatalogueKind,
   ClinicalSourceAuthorSelections,
   DigitalTwinSdk,
   FhirIpsCreatorKinds,
@@ -1331,7 +1332,7 @@ test('high-level manager opens the organization-controller facade without transp
   terminalResponseJwe = await gatewayWallet.packForRecipientWithContext({
     type: 'org.w3.dcat.catalog-publication', thid: operationId, body: { total: 1 },
   }, portalEncryption.publicJwk, { context: gatewayContext });
-  const publication = await opened.sdk.publishCatalogue({ kind: 'dataset', operationId, sources: [{ ddo: v4 }] });
+  const publication = await opened.sdk.publishCatalogue({ kind: CatalogueKind.Dataset, operationId, sources: [{ ddo: v4 }] });
   assert.deepEqual(publication.ids, [v4.id]);
   assert.match(calls[2].url, /\/tenant-1\/cds-ES\/v1\/health-care\/organization\/org.w3.dcat\/Catalog\/_upsert$/u);
   assert.equal(new Headers(calls[2].init.headers).get('Authorization'), 'Bearer fresh-signed-id-token');

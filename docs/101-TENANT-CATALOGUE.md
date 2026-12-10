@@ -11,11 +11,13 @@ Reuse your BFF's `ServerProfileSessionManager` and the controller profile it
 already opens. See [organization controller setup](101-SDK_END_TO_END.md).
 
 ```ts
+import { CatalogueKind } from 'gdc-sdk-node-ts'
+
 const { sdk } = await profileSessions.openOrganizationController(controllerSession)
 
 const { ids, catalogPath } = await sdk.publishCatalogue({
-  kind: 'dataset',
-  sources: [{ ddo, landingPage }],
+  kind: CatalogueKind.Dataset,
+  sources: [{ ddo }],
   operationId,
 })
 ```
@@ -23,8 +25,10 @@ const { ids, catalogPath } = await sdk.publishCatalogue({
 - `controllerSession` is the account's existing controller profile opening input.
   The manager reuses the registered identity and keys.
 - `ddo` is the resolved Ocean asset description from your marketplace, typically
-  the DDO returned when the asset was published. `landingPage` is the optional
-  public asset page. Provide one source per dataset.
+  the DDO returned when the asset was published. Provide one source per
+  dataset. If the marketplace has a public page for the dataset, you can also
+  pass its URL as `landingPage` alongside `ddo`. The catalogue then links
+  to that page.
 - `operationId` is the BFF's persisted identifier for this change. Reuse it on
   retries of the same change. Use a fresh identifier for a new update or withdrawal.
 
@@ -41,7 +45,7 @@ current `DataService` entries in the same request:
 
 ```ts
 await sdk.publishCatalogue({
-  kind: 'dataset',
+  kind: CatalogueKind.Dataset,
   entries: [dataset, ...currentDataServices],
   operationId: updateOperationId,
 })
@@ -58,13 +62,13 @@ category and commercial terms when applicable.
 
 ```ts
 await sdk.publishCatalogue({
-  kind: 'product',
+  kind: CatalogueKind.Product,
   entries: [reviewedProduct],
   operationId: productOperationId,
 })
 
 await sdk.publishCatalogue({
-  kind: 'service',
+  kind: CatalogueKind.Service,
   entries: [reviewedService],
   operationId: serviceOperationId,
 })
@@ -84,7 +88,7 @@ link to the published listings.
 
 ```ts
 await sdk.withdrawCatalogue({
-  kind: 'dataset',
+  kind: CatalogueKind.Dataset,
   id: datasetId,
   operationId: withdrawalOperationId,
 })
@@ -99,13 +103,13 @@ Products and services are withdrawn by the original listing ID:
 
 ```ts
 await sdk.withdrawCatalogue({
-  kind: 'product',
+  kind: CatalogueKind.Product,
   id: productId,
   operationId: productWithdrawalOperationId,
 })
 
 await sdk.withdrawCatalogue({
-  kind: 'service',
+  kind: CatalogueKind.Service,
   id: serviceId,
   operationId: serviceWithdrawalOperationId,
 })

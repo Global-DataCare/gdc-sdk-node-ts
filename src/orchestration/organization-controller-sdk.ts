@@ -43,18 +43,24 @@ import type {
 } from '../organization-employee-lifecycle.js';
 import type { OrganizationEmployeeLifecycleRecord } from 'gdc-common-utils-ts/models/organization-employee-lifecycle';
 
-const catalogueResourceTypes = { dataset: 'Dataset', product: 'Product', service: 'Service' } as const;
-type CatalogueKind = keyof typeof catalogueResourceTypes;
-type CatalogueReference = Readonly<{ type: 'Dataset' | 'Product' | 'Service'; id: string }>;
+export const CatalogueKind = Object.freeze({ Dataset: 'dataset', Product: 'product', Service: 'service' } as const);
+export type CatalogueKind = (typeof CatalogueKind)[keyof typeof CatalogueKind];
+
+const catalogueResourceTypes = {
+  [CatalogueKind.Dataset]: 'Dataset',
+  [CatalogueKind.Product]: 'Product',
+  [CatalogueKind.Service]: 'Service',
+} as const;
+type CatalogueReference = Readonly<{ type: (typeof catalogueResourceTypes)[CatalogueKind]; id: string }>;
 
 export type CataloguePublishInput = Readonly<{ operationId: string }> & (
   | Readonly<{
-      kind: 'dataset';
+      kind: typeof CatalogueKind.Dataset;
       sources: readonly Parameters<typeof projectOceanDatasetEntries>[0][];
       entries?: never;
     }>
-  | Readonly<{ kind: 'dataset'; entries: readonly CatalogueEntry[]; sources?: never }>
-  | Readonly<{ kind: 'product' | 'service'; entries: readonly CatalogueEntry[] }>
+  | Readonly<{ kind: typeof CatalogueKind.Dataset; entries: readonly CatalogueEntry[]; sources?: never }>
+  | Readonly<{ kind: Exclude<CatalogueKind, typeof CatalogueKind.Dataset>; entries: readonly CatalogueEntry[] }>
 );
 
 export type CatalogueWithdrawInput = Readonly<{ operationId: string; kind: CatalogueKind; id: string }>;
@@ -447,13 +453,13 @@ export class OrganizationControllerSdk {
     pollOptions?: PollOptions,
   ): Promise<CataloguePublicationResult> {
     const resourceType = catalogueResourceTypes[input.kind];
-    const entries = input.kind === 'dataset' && input.sources !== undefined
+    const entries = input.kind === CatalogueKind.Dataset && input.sources !== undefined
       ? input.sources.flatMap(projectOceanDatasetEntries)
       : input.entries ?? [];
-    if (input.kind !== 'dataset' && entries.some(entry => entry.type !== resourceType)) {
+    if (input.kind !== CatalogueKind.Dataset && entries.some(entry => entry.type !== resourceType)) {
       throw new TypeError(`Every entry must have type ${resourceType}.`);
     }
-    if (input.kind === 'dataset' && entries.length > 100) {
+    if (input.kind === CatalogueKind.Dataset && entries.length > 100) {
       throw new RangeError('Publish at most 100 dataset and data service entries per request.');
     }
     const document = buildCataloguePrimaryDocument(entries);
@@ -487,7 +493,7 @@ export class OrganizationControllerSdk {
     }
     const thid = input.operationId.trim();
     if (!thid) throw new TypeError('A catalogue operation ID is required.');
-    const format = input.kind === 'dataset' ? 'org.w3.dcat' : GatewayRouteFormats.SchemaOrg;
+    const format = input.kind === CatalogueKind.Dataset ? 'org.w3.dcat' : GatewayRouteFormats.SchemaOrg;
     const path = buildV1Path(ctx, 'organization', format, 'Catalog', action);
     const { poll } = await this.submitAndPoll(path, `${path}-response`, {
       thid,
